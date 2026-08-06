@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 01 — The Join Table</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<p class="eyebrow">Lesson 01 · Database Stack</p>
+
+<h1>The Join Table</h1>
+
+<p class="subtitle">
+  Every SaaS with users and teams is built on one idea. Learn it and the schema
+  designs itself. Miss it and you will fight your database for months.
+</p>
+
+<div class="win">
+  <strong>What you get from this lesson</strong>
+  <p>
+    You will be able to model <em>users belong to many teams, teams have many users</em>
+    correctly, and write the query that answers <em>“which teams is this person in,
+    and what is their role in each?”</em> — the first of the
+    <a href="../reference/benchmark-spec.html">five benchmark queries</a> you will
+    re-implement in all nine tools.
+  </p>
+</div>
+
+<h2>The problem, stated plainly</h2>
+
+<p>
+  You are building a SaaS. People sign up. People form teams. A person can be in
+  several teams at once — their own startup, a client’s workspace, a side project.
+  A team obviously has many people in it.
+</p>
+
+<p>
+  The naive move is to put a <code>team_id</code> column on the <code>users</code> table:
+</p>
+
+<div class="scroll-x">
+<pre><code>users
+┌────┬──────────────────┬──────────┐
+│ id │ email            │ team_id  │   ← the naive design
+├────┼──────────────────┼──────────┤
+│  1 │ allan@corp.com   │ 7        │
+│  2 │ mia@corp.com     │ 7        │
+└────┴──────────────────┴──────────┘</code></pre>
+</div>
+
+<p>
+  This works right up until Allan joins a second team. There is one
+  <code>team_id</code> cell and he needs two values in it. You cannot fit two things
+  in one box. That is the entire problem, and it has a name.
+</p>
+
+<div class="quiz" data-answer="0">
+  <p class="quiz-q">
+    What exactly does a <code>team_id</code> column on <code>users</code> make impossible?
+  </p>
+  <div class="quiz-opts">
+    <button>A user could belong to one team</button>
+    <button>A team could include just one user</button>
+    <button>A query would return duplicate user rows</button>
+  </div>
+  <div class="quiz-feedback"
+       data-correct="The constraint is one-directional. A team can still hold many users — lots of rows can share <code>team_id = 7</code>. What breaks is the other direction: each user row has exactly one cell, so exactly one team. This is a <em>one-to-many</em> design, and you need <em>many-to-many</em>."
+       data-wrong="Look at which direction actually breaks. Many user rows can happily share <code>team_id = 7</code>, so teams can still be large. The failure is per-user: one cell, one value, one team. That asymmetry is the whole issue.">
+  </div>
+</div>
+
+<h2>The fix: a table for the relationship itself</h2>
+
+<p>
+  When two things relate <em>many-to-many</em>, the relationship stops being a property
+  of either side and becomes its own thing. So it gets its own table. Three tables,
+  not two:
+</p>
+
+<div class="scroll-x">
+<pre><code>users                      memberships                 teams
+┌────┬────────────────┐    ┌─────────┬─────────┬────────┐    ┌────┬───────────┐
+│ id │ email          │    │ user_id │ team_id │ role   │    │ id │ name      │
+├────┼────────────────┤    ├─────────┼─────────┼────────┤    ├────┼───────────┤
+│  1 │ allan@corp.com │◄───┤    1    │    7    │ owner  ├───►│  7 │ Acme Inc  │
+│  2 │ mia@corp.com   │◄───┤    1    │    9    │ viewer ├───►│  9 │ Side Proj │
+└────┴────────────────┘    │    2    │    7    │ admin  │    └────┴───────────┘
+                           └─────────┴─────────┴────────┘</code></pre>
+</div>
+
+<p>
+  Allan now has two rows in <code>memberships</code>, so he is in two teams. Need a third?
+  Add a row. There is no column to run out of. That middle table is a
+  <strong>join table</strong> — sometimes called a junction, link, or pivot table.
+</p>
+
+<p class="sidenote">
+  <strong>Vocabulary you now need.</strong> A <em>primary key</em> is the column that
+  uniquely identifies a row — <code>users.id</code>. A <em>foreign key</em> is a column
+  that points at another table’s primary key — <code>memberships.user_id</code> points at
+  <code>users.id</code>. The database can enforce that pointer, refusing to store a
+  membership for a user who does not exist. That enforcement is a large part of what
+  you are paying a relational database for. See
+  <a href="https://www.postgresql.org/docs/current/ddl-constraints.html">Postgres:
+  Constraints</a>.
+</p>
+
+<h3>The part people miss</h3>
+
+<p>
+  Notice <code>role</code>. It is not on <code>users</code> — Allan is an owner of Acme
+  and a viewer of Side Project, so role is not a fact about Allan. It is not on
+  <code>teams</code> either, for the same reason. It is a fact about
+  <em>the pairing</em>, and the join table is the only place that pairing exists.
+</p>
+
+<p>
+  This is the reflex worth building: <strong>when an attribute depends on two entities
+  at once, it belongs on the table that joins them.</strong> Nearly every permissions
+  bug in a young SaaS traces back to a role stored one table too high.
+</p>
+
+<div class="quiz" data-answer="0">
+  <p class="quiz-q">
+    A user is <code>admin</code> of one team and <code>viewer</code> of another.
+    Where does <code>role</code> live?
+  </p>
+  <div class="quiz-opts">
+    <button>On memberships, because it describes the pair</button>
+    <button>On users, because it describes the person</button>
+    <button>On teams, because it describes the group</button>
+  </div>
+  <div class="quiz-feedback"
+       data-correct="Right. Ask “what does this fact depend on?” — role depends on <em>both</em> the user and the team, so it lives where both meet. A join table that carries its own columns like this is sometimes called an <em>association entity</em>: the relationship has become a thing with properties of its own."
+       data-wrong="Test it against the scenario. If role sat on <code>users</code>, the same person could only ever hold one role everywhere. If it sat on <code>teams</code>, everyone in a team would share one role. Neither survives the case in the question — so it belongs where the two meet.">
+  </div>
+</div>
+
+<h2>Asking the question in SQL</h2>
+
+<p>
+  The data is now in three places, so answering “which teams is Allan in?” means
+  walking across all three. <code>JOIN</code> is how you walk. Read it as
+  <em>“line these tables up beside each other, matching rows using this rule.”</em>
+</p>
+
+<div class="scroll-x">
+<pre><code>SELECT teams.name, memberships.role
+FROM users
+JOIN memberships ON memberships.user_id = users.id
+JOIN teams       ON teams.id = memberships.team_id
+WHERE users.email = 'allan@corp.com';</code></pre>
+</div>
+
+<p>
+  Line by line: start at <code>users</code>. Hop to every <code>memberships</code> row
+  pointing back at that user. From each of those, hop to the team it points at.
+  Keep only Allan’s rows. Return the team name and his role in it.
+</p>
+
+<div class="scroll-x">
+<pre><code> name       │ role
+────────────┼────────
+ Acme Inc   │ owner
+ Side Proj  │ viewer</code></pre>
+</div>
+
+<p>
+  Two rows, because Allan has two memberships. <strong>A join produces one output row
+  per matching combination</strong> — not one per user. That single sentence explains
+  most “why is my data duplicated?” confusion you will meet later.
+</p>
+
+<h3>Your turn</h3>
+
+<p>
+  Reconstruct it from memory rather than scrolling up — the retrieval is what makes
+  it stick. Click a tile to fill the next blank; click a filled blank to clear it.
+</p>
+
+<div class="qb" data-solution="users|memberships|teams">
+  <p class="qb-prompt">
+    Complete the query: every team a given user belongs to, with their role.
+  </p>
+  <div class="qb-slots">
+    SELECT teams.name, memberships.role<br>
+    FROM <span class="qb-slot"></span><br>
+    JOIN <span class="qb-slot"></span> ON memberships.user_id = users.id<br>
+    JOIN <span class="qb-slot"></span> ON teams.id = memberships.team_id<br>
+    WHERE users.email = 'allan@corp.com';
+  </div>
+  <div class="qb-bank">
+    <button>teams</button>
+    <button>projects</button>
+    <button>users</button>
+    <button>memberships</button>
+  </div>
+  <div class="qb-actions">
+    <button class="qb-btn" data-act="check">Check</button>
+    <button class="qb-btn" data-act="reset">Reset</button>
+  </div>
+  <div class="qb-feedback"
+       data-correct="That is benchmark query #1. You will write this same question nine more times — in raw SQL, through <code>pg</code>, Kysely, Drizzle, Prisma, and then watch it fall apart in Redis and Mongo. Keep this shape in your head; it is the ruler you will measure every tool against."
+       data-wrong="Follow the <code>ON</code> clauses — they tell you which table each line needs. A line whose condition mentions <code>memberships.user_id = users.id</code> is joining the table those columns belong to. And note the order: you can only join to a table once you have something to match it against.">
+  </div>
+</div>
+
+<div class="callout-source">
+  <strong>Primary source — read this next</strong>
+  <p style="margin-top:0.6rem">
+    <a href="https://selectstarsql.com/">Select Star SQL</a> by Zi Chong Kao — a free
+    interactive book that runs real queries in the browser, no signup. Work through
+    <strong>Chapter 1 (query structure)</strong> and <strong>Chapter 4 (joins)</strong>.
+    Roughly 30 minutes each, and Chapter 4 will deepen exactly what you just did here.
+    It is the highest-quality free SQL resource found, and it teaches through a real
+    dataset rather than toy tables.
+  </p>
+</div>
+
+<div class="ask-teacher">
+  <p>
+    <strong>Ask me anything about this.</strong> I am your teacher for this workspace,
+    not just the person who wrote the page. If the <code>ON</code> clauses still feel
+    arbitrary, if you want to see what happens when a join goes wrong, or if you are
+    wondering why <code>memberships</code> does not have its own <code>id</code> column —
+    ask. Half-understood joins are the single biggest predictor of struggling with
+    every ORM later in this project.
+  </p>
+</div>
+
+<div class="lesson-nav">
+  <span>← no previous lesson</span>
+  <a href="../reference/benchmark-spec.html">Reference: The Benchmark Spec</a>
+  <a href="../reference/relational-basics.html">Reference: Relational Basics</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+<script src="../assets/quiz.js"></script>
+<script src="../assets/query-builder.js"></script>
+</body>
+</html>

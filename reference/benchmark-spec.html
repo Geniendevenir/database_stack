@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference — The Benchmark Spec</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<p class="eyebrow">Reference · Database Stack</p>
+
+<h1>The Benchmark Spec</h1>
+
+<p class="subtitle">
+  One schema. Five questions. Nine implementations. This document is the experimental
+  control — if it drifts between folders, the comparison stops meaning anything.
+</p>
+
+<div class="win">
+  <strong>How to use this</strong>
+  <p>
+    Every folder in this repo implements <em>this exact schema</em> and answers
+    <em>these exact five questions</em>. When you finish a folder, fill in its row of
+    the scorecard at the bottom while the experience is fresh. The scorecard, not the
+    code, is the actual deliverable.
+  </p>
+</div>
+
+<h2>The schema</h2>
+
+<p>
+  A multi-tenant SaaS reduced to its smallest honest core. Four tables, chosen because
+  between them they exercise every scenario that separates these tools: a
+  many-to-many relationship, a relationship that carries data, a one-to-many, a
+  uniqueness constraint, a timestamp, and an enum.
+</p>
+
+<div class="scroll-x">
+<pre><code>users                     teams
+─────────────────────     ─────────────────────
+id          uuid  PK      id          uuid  PK
+email       text  UNIQUE  name        text
+name        text          slug        text  UNIQUE
+created_at  timestamptz   created_at  timestamptz
+                          updated_at  timestamptz
+
+memberships  (join table)             projects
+─────────────────────────────────     ─────────────────────
+user_id  uuid  FK → users.id          id          uuid  PK
+team_id  uuid  FK → teams.id          team_id     uuid  FK → teams.id
+role     enum('owner','admin',        name        text
+              'member','viewer')      archived    boolean
+joined_at timestamptz                 created_at  timestamptz
+PRIMARY KEY (user_id, team_id)</code></pre>
+</div>
+
+<p class="sidenote">
+  <strong>Why <code>memberships</code> has a composite primary key</strong> rather than
+  its own <code>id</code>: the pair <em>is</em> the identity. A user cannot be in the
+  same team twice, and saying so in the key makes the database enforce it for free.
+  Some ORMs handle composite keys gracefully and some fight you — which is itself a
+  finding worth recording. See
+  <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-PRIMARY-KEYS">Postgres:
+  Primary Keys</a>.
+</p>
+
+<h2>The five benchmark queries</h2>
+
+<p>Each one is chosen to stress a different capability. Do not add a sixth.</p>
+
+<table>
+  <thead>
+    <tr><th>#</th><th>Question</th><th>What it tests</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>Which teams is this user in, and what is their role in each?</td>
+      <td>Many-to-many join across three tables. Type inference on the result shape.</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>List a team’s members, sorted by name, 20 per page.</td>
+      <td>Join plus <code>ORDER BY</code>, <code>LIMIT</code>, <code>OFFSET</code>. Pagination ergonomics.</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Create a team and its owner membership — both or neither.</td>
+      <td>Transactions. How easy is it to do the wrong thing by accident?</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>How many non-archived projects does each team have?</td>
+      <td><code>GROUP BY</code> with a filtered aggregate. Where the abstraction usually leaks.</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Rename a team, bump <code>updated_at</code>, return the new row.</td>
+      <td>Update returning data. One round trip, or two?</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Query 1, in reference SQL</h3>
+
+<p>The canonical form. Every other implementation is judged against this.</p>
+
+<div class="scroll-x">
+<pre><code>SELECT teams.name, memberships.role
+FROM users
+JOIN memberships ON memberships.user_id = users.id
+JOIN teams       ON teams.id = memberships.team_id
+WHERE users.email = $1;</code></pre>
+</div>
+
+<p>
+  Taught in <a href="../lessons/0001-the-join-table.html">Lesson 01 — The Join Table</a>.
+</p>
+
+<h2>Implementation order</h2>
+
+<p>
+  Deliberately increasing abstraction. You cannot judge an abstraction you have never
+  seen beneath, so the raw layers come first.
+</p>
+
+<table>
+  <thead><tr><th>Order</th><th>Folder</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>sql/</code></td><td>Plain SQL against Postgres in <code>psql</code>. No JavaScript at all.</td></tr>
+    <tr><td>2</td><td><code>postgre/</code></td><td>Postgres-specific power: constraints, indexes, <code>EXPLAIN</code>, RLS.</td></tr>
+    <tr><td>3</td><td><code>pg/</code></td><td>The raw Node driver. Strings in, untyped rows out.</td></tr>
+    <tr><td>4</td><td><code>kysely/</code></td><td>Query builder. Same SQL shape, now type-checked.</td></tr>
+    <tr><td>5</td><td><code>drizzle/</code></td><td>Schema in TypeScript, SQL-shaped API, plus migrations.</td></tr>
+    <tr><td>6</td><td><code>prisma/</code></td><td>Own schema DSL, generated client, most abstracted.</td></tr>
+    <tr><td>7</td><td><code>redis/</code></td><td>Data-structure server. Model the same thing without joins.</td></tr>
+    <tr><td>8</td><td><code>mongodb/</code></td><td>Document model. Embed or reference — and live with it.</td></tr>
+    <tr><td>9</td><td><code>nosql/</code></td><td>Write-up: what the document model bought and what it cost.</td></tr>
+  </tbody>
+</table>
+
+<h2>Scorecard</h2>
+
+<p>
+  Fill this in as you go. Judgement is the mission — the code is just how you earn the
+  right to an opinion.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Tool</th><th>Lines for Q1</th><th>Q4 needed raw SQL?</th>
+      <th>Typos caught at compile time?</th><th>Would I use it, and when?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>pg</code></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Kysely</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Drizzle</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Prisma</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>MongoDB</td><td></td><td></td><td></td><td></td></tr>
+  </tbody>
+</table>
+
+<div class="ask-teacher">
+  <p>
+    <strong>This spec is not sacred — but changing it has a cost.</strong> If you want to
+    add a table or a sixth query, ask me first and we will decide together whether the
+    extra realism is worth breaking comparability with the folders you have already
+    finished.
+  </p>
+</div>
+
+<div class="lesson-nav">
+  <a href="../lessons/0001-the-join-table.html">Lesson 01 — The Join Table</a>
+  <a href="relational-basics.html">Reference: Relational Basics</a>
+  <a href="../MISSION.md">Mission</a>
+</div>
+
+</body>
+</html>
