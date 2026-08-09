@@ -118,6 +118,58 @@ LIMIT 20;                               ← how many to return</code></pre>
   a bug that looks like missing data rather than a broken query.
 </p>
 
+<h2>NULL, in one table</h2>
+
+<p><code>NULL</code> means <em>unknown</em>, not <em>empty</em>. Comparing an unknown yields unknown.</p>
+
+<table>
+  <thead><tr><th>Expression</th><th>Result</th><th>Note</th></tr></thead>
+  <tbody>
+    <tr><td><code>NULL = NULL</code></td><td><code>NULL</code></td><td>Not true, not false. Three-valued logic.</td></tr>
+    <tr><td><code>NULL IS NULL</code></td><td><code>true</code></td><td>This is why <code>IS NULL</code> exists.</td></tr>
+    <tr><td><code>WHERE x = NULL</code></td><td>zero rows</td><td>Silent. No error. A classic bug.</td></tr>
+    <tr><td><code>x IS DISTINCT FROM y</code></td><td><code>true</code>/<code>false</code></td><td><code>=</code> that treats NULLs as comparable.</td></tr>
+    <tr><td><code>COUNT(col)</code></td><td>skips NULLs</td><td><code>COUNT(*)</code> does not.</td></tr>
+    <tr><td><code>SUM(…)</code> over no rows</td><td><code>NULL</code></td><td>Not <code>0</code>. Wrap in <code>COALESCE(…, 0)</code>.</td></tr>
+  </tbody>
+</table>
+
+<h3>Consequence for UNIQUE</h3>
+
+<blockquote>
+  “For the purpose of a unique constraint, null values are not considered equal, unless
+  <code>NULLS NOT DISTINCT</code> is specified.”
+  — <a href="https://www.postgresql.org/docs/current/sql-createtable.html">PostgreSQL docs</a>
+</blockquote>
+
+<p>
+  So <code>UNIQUE (col)</code> admits any number of NULL rows. Since PostgreSQL 15,
+  <code>UNIQUE NULLS NOT DISTINCT (col)</code> is the opt-out. And primary key columns are
+  always <code>NOT NULL</code> — so a nullable column can never sit in a composite PK.
+</p>
+
+<h2>Partial &amp; expression indexes</h2>
+
+<div class="scroll-x">
+<pre><code>-- Partial: only indexes rows matching WHERE, and enforces uniqueness only among them.
+CREATE UNIQUE INDEX one_director_per_dept
+  ON authority_assignment (department_id) WHERE position = 'Director';
+
+-- Expression: indexes the result of a function, not the raw column.
+CREATE UNIQUE INDEX member_email_unique
+  ON member (lower(email)) WHERE email IS NOT NULL;</code></pre>
+</div>
+
+<p>
+  <strong>Reach for a partial unique index whenever a rule is “unique, but only among some
+  rows.”</strong> An ordinary <code>UNIQUE</code> cannot express a conditional rule, and
+  NULLs will not save you — they slip through instead.
+</p>
+
+<p>
+  Taught in <a href="../lessons/0002-partial-unique-indexes.html">Lesson 02</a>.
+</p>
+
 <h2>Where to go deeper</h2>
 
 <ul>
@@ -125,6 +177,7 @@ LIMIT 20;                               ← how many to return</code></pre>
   <li><a href="https://pgexercises.com/questions/joins/">PostgreSQL Exercises: Joins &amp; Subqueries</a> — retrieval practice, harder than it looks.</li>
   <li><a href="https://www.postgresql.org/docs/current/tutorial-join.html">Postgres docs: Joins Between Tables</a> — the primary source.</li>
   <li><a href="https://use-the-index-luke.com/sql/join">Use The Index, Luke! — Joins</a> — read once joins work but are slow.</li>
+  <li><a href="https://www.postgresql.org/docs/current/indexes-partial.html">Postgres docs: Partial Indexes</a> — the three reasons they exist.</li>
 </ul>
 
 <div class="lesson-nav">

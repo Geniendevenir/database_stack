@@ -1,0 +1,100 @@
+Database_stack is a small project I did to teach myself the different database stacks tools.
+It aimed to give me an intuition of the pros and cons of the different solutions for different context and help me make better architectural choices.
+
+The idea is to code the same database with different tools and compare them.
+
+Here are all the tools I experimented with:
+1. SQL / SQL Lite
+2. Postgre SQL
+3. Prisma
+4. Drizzle
+5. Kysely
+6. Mongo DB
+7. Redis
+8. NoSQL
+
+Here is an abstract overview of what the database representation and rules:
+
+Member:
+-> A member is a person.
+-> A member should be unique
+-> They may belong to several departments
+-> A member has to belong to at least one department, except for the VP and the President.
+-> A member should not be deletable
+-> A member has a status between: Active, Community (Probation), Board, Alumni.
+-> A member default status is Community.
+-> A member status can turn into Active, Alumni or Board only if he has a minimum of 3 points.
+-> A member with 3+ points can not go back to being a Community Member.
+
+Department:
+-> A department should be unique
+-> A department owns initatives
+-> A department should not be deletable
+-> The President and Vice President belongs to a Department called "Bureau"
+
+Initatives:
+-> An initative is a project carried by a department and a member of that department.
+-> Each initative should be owned by one department and one owner (member).
+-> An owner should come from the department the initative belongs to.
+-> An initative spawns volunteering tasks, it can spawns multiple tasks.
+-> An Initiave should be deletable by the President, VP or Director of that Pole.
+-> On deletion it will Cascade on the associated voluntering task and deleted of the owner initative reccords (Check the consequences on points and status, see bellow).
+
+Voluntering Tasks:
+-> A task is linked to an initative
+-> A task is worth points
+-> A member can register to a task to say "I want to complete this task and win those points".
+-> Multiple members can register to a task.
+-> But only a defined number of members can be accepted.
+-> A task has a status between: "Registration", "In Progress", "Completed"/
+-> A member can only register to a task if its status is "Registration"
+-> Members win points only if: they have registered to this task, the registration has been accepted by the correct authority, the task status has been marked as "Completed".
+-> A task can bring up to 3 points.
+-> Someone in authority can accept the registration, and make the owner of the task win the associated points once the task is marked as completed.
+-> A President, VP or Director of the associated Department can: Create, Delete, Append a task or accept/refuse a claim, change the status of a task.
+-> An owner that is not one of the above can: Create a task but not set the points (set at 0 by default), append a task but not change the points.
+He can also accept/refuse a registration and change the status of the task.
+-> On deletion, members will loose the associated points. If their number of points goes from => 3 to < 3, their status will automatically go back to Community Member.
+
+Authority:
+-> Authority represents the right a member has to accept tasks claim
+-> Authority is defined as a position: Department Director, Vice President, President
+-> There is at most one Director per Department
+-> A department can have no Director
+-> There is at most one VP and one President
+
+I used the skills /teach created by Matt Poccock to spawns AI generated Tutorial to teach me some specific Database knowledge.
+These comes in the forms of html lessons present in /lessons. And md files reccording my progress under /learning-records.
+
+How to run this repo ?
+
+First start by git cloning the repo.
+Then head to the specific folder representing the tools you want to learn.
+
+I. SQL Lite
+ 
+sudo apt update
+sudo apt install sqlite3
+sqlite3 --version
+
+cd sql_lite
+*Enter the database already created*
+sqlite3 sqldb.db
+*Here you can make your SQL querries*
+*If you want to create an empty database*
+sqlite3 database_name < simple_sql.sql
+
+
+II. Postgre SQL
+
+sudo apt update
+*Instal Postgre and a useful library named contrib*
+sudo apt install postgresql postgresql-contrib
+*Check that the Postgre server is running*
+sudo systemctl status postgresql
+*The installer creates a Linux user called 'postgres' with admin rights over the database — you need to act as this user to manage roles and databases initially.*
+sudo -i -u postgres 
+*Enter the interactive Postgre shell*
+psql
+
+

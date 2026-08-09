@@ -12,18 +12,29 @@
 
 ## Standing decisions
 
-- The **benchmark schema is fixed** across all nine folders: `users`, `teams`,
-  `memberships` (join table, carries `role`), `projects`. Every implementation must
-  answer the same five benchmark queries. Do not let the schema drift per tool — the
-  fixed schema is the entire experimental control.
-- The **five benchmark queries** (defined in `reference/benchmark-spec.html` once written):
-  1. Teams a user belongs to, with their role — a many-to-many JOIN.
-  2. Members of a team, ordered, paginated.
-  3. Create a team + owner membership atomically — a transaction.
-  4. Project count per team — an aggregate with GROUP BY.
-  5. Rename a team and touch its `updated_at` — an update with a returned row.
+- **The benchmark schema is `42AI_Intra/docs/schema/membership-core.sql`, verbatim.**
+  Not a simplified copy — a copy would drift, and drift destroys comparability. If the
+  schema must change it changes in `42AI_Intra` via its ADR process and flows back here.
+- The **five benchmark queries** are defined in `reference/benchmark-spec.html`, plus a
+  sixth non-query test: how many of the eight load-bearing Postgres features can each
+  tool express, and where do the rest end up?
+- **Use `CONTEXT.md`'s vocabulary.** Member, department, position, initiative, action.
+  Never user/team/role — that glossary explicitly bans them.
 - Folders already scaffolded by Allan: `sql/`, `postgre/`, `nosql/`, `prisma/`,
-  `drizzle/`, `kysely/`, `pg/`, `redis/`, `mongodb/`. Keep those names, don't rename.
+  `drizzle/`, `kysely/`, `pg/`, `redis/`, `mongodb/`. Plus `sql_lite/`, added by him as
+  a syntax scratchpad — **not a benchmark folder**, since SQLite has no enums, no exact
+  decimal and no `timestamptz`.
+
+## Verified before building (do not re-research)
+
+- Drizzle expresses partial indexes, expression indexes, `check()`, `pgView`, `pgEnum` —
+  [docs](https://orm.drizzle.team/docs/indexes-constraints).
+- Prisma cannot express `CHECK` constraints in its schema
+  ([#3388](https://github.com/prisma/prisma/issues/3388), open since 2020); partial
+  indexes need the `partialIndexes` preview feature; view uniqueness is not enforced.
+- These are the headline findings, but Allan should still *reproduce* them in the
+  folders. Being told the answer is not the same as having earned it — and reproducing
+  it is what makes the #11 recommendation defensible.
 
 ## Running order (rationale)
 
@@ -34,7 +45,10 @@ produce fluency without judgement — exactly the failure mode this mission exis
 
 ## Open questions
 
-- Does Allan's SaaS need per-tenant data isolation guarantees (compliance, enterprise
-  customers)? Changes whether RLS is a nice-to-have or mandatory. Ask around lesson 6.
-- Is he deploying serverless? Materially changes the Prisma-vs-Drizzle verdict (cold
-  starts, connection pooling). Ask before the ORM verdict lesson.
+- **Where is 42AI deploying?** ADR-0005 hands #11 "managed Postgres, EU region" as an
+  input it may overturn but must argue against. If that lands somewhere serverless, cold
+  starts and connection pooling become a real Prisma-vs-Drizzle input. Ask before the
+  verdict lesson.
+- **Has migration tooling been chosen (#11)?** Kysely ships no migrations, so if the
+  answer is Kysely the comparison must also cover Atlas/dbmate. Currently open.
+- ~~Multi-tenancy / RLS~~ — closed. 42AI is single-tenant; see LR-0002.

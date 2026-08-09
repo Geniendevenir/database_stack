@@ -1,0 +1,20 @@
+# What's the aim of this docker compose ?
+# 1 - Use the postgre image to create a container
+# 2 - Set a user and create a database inside the container
+
+services:
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: mydb
+      POSTGRES_PASSWORD: mydbpassword
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
+
+
+volumes:
+  db-data:
+
+
+     

@@ -13,145 +13,252 @@
 <h1>The Benchmark Spec</h1>
 
 <p class="subtitle">
-  One schema. Five questions. Nine implementations. This document is the experimental
-  control — if it drifts between folders, the comparison stops meaning anything.
+  The 42AI member portal schema, implemented nine times. Not a toy — the real
+  <code>membership-core.sql</code>, verbatim, because a simplified copy would drift and
+  the drift is exactly what would make the comparison meaningless.
 </p>
 
 <div class="win">
-  <strong>How to use this</strong>
+  <strong>The source of truth</strong>
   <p>
-    Every folder in this repo implements <em>this exact schema</em> and answers
-    <em>these exact five questions</em>. When you finish a folder, fill in its row of
-    the scorecard at the bottom while the experience is fresh. The scorecard, not the
-    code, is the actual deliverable.
+    <code>~/Project/42AI_Intra/docs/schema/membership-core.sql</code> — eight tables, one
+    view, eleven enum types, three partial unique indexes, one expression index, and
+    seven <code>CHECK</code> constraints. Validated against PostgreSQL 16, with 26
+    invariants exercised against it
+    (<a href="42ai-schema-map.html">annotated map</a>).
+    <strong>Copy it into each folder; never edit it.</strong> If the schema needs to
+    change, it changes in <code>42AI_Intra</code> and flows back here.
   </p>
 </div>
 
-<h2>The schema</h2>
+<h2>Why this schema is an unusually good benchmark</h2>
 
 <p>
-  A multi-tenant SaaS reduced to its smallest honest core. Four tables, chosen because
-  between them they exercise every scenario that separates these tools: a
-  many-to-many relationship, a relationship that carries data, a one-to-many, a
-  uniqueness constraint, a timestamp, and an enum.
+  Most ORM comparisons use a blog with posts and comments. That schema is trivially
+  expressible in every tool, so every tool scores the same and the comparison reduces to
+  taste. Yours does not. It leans on Postgres deliberately — ADR-0005 says the dialect
+  <em>“is not a placeholder”</em> and that the constraints are
+  <em>“load-bearing, not hygiene.”</em>
 </p>
 
-<div class="scroll-x">
-<pre><code>users                     teams
-─────────────────────     ─────────────────────
-id          uuid  PK      id          uuid  PK
-email       text  UNIQUE  name        text
-name        text          slug        text  UNIQUE
-created_at  timestamptz   created_at  timestamptz
-                          updated_at  timestamptz
+<p>
+  That single property turns the comparison from a preference poll into a pass/fail test:
+  <strong>can the tool express the guarantees your schema depends on, or does it push them
+  somewhere it cannot see?</strong>
+</p>
 
-memberships  (join table)             projects
-─────────────────────────────────     ─────────────────────
-user_id  uuid  FK → users.id          id          uuid  PK
-team_id  uuid  FK → teams.id          team_id     uuid  FK → teams.id
-role     enum('owner','admin',        name        text
-              'member','viewer')      archived    boolean
-joined_at timestamptz                 created_at  timestamptz
-PRIMARY KEY (user_id, team_id)</code></pre>
-</div>
+<h3>The eight features that will separate the tools</h3>
+
+<table>
+  <thead><tr><th>Feature</th><th>Where it appears in your schema</th><th>Why it is load-bearing</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Partial unique index</td>
+      <td><code>one_director_per_dept</code>, <code>one_holder_per_office</code></td>
+      <td>The only thing enforcing one Director per department. ADR-0001 calls it load-bearing.</td>
+    </tr>
+    <tr>
+      <td>Expression index</td>
+      <td><code>member_email_unique</code> on <code>lower(email)</code></td>
+      <td>Makes the two-or-more-matches denial branch in the claim path unreachable.</td>
+    </tr>
+    <tr>
+      <td><code>CHECK</code> constraints</td>
+      <td>points-are-halves, <code>slots >= 1</code>, claim lifecycle ×2, scoped/unscoped, date range</td>
+      <td>Stops <code>0.3</code> points existing and silently breaking a promotion threshold.</td>
+    </tr>
+    <tr>
+      <td>Database view</td>
+      <td><code>volunteering_scoped</code></td>
+      <td>Makes “a task carries its department” a property of the schema, not of reviewer discipline.</td>
+    </tr>
+    <tr>
+      <td>Enum types</td>
+      <td>Eleven of them, incl. the eleven-value <code>action</code> catalogue</td>
+      <td>Consumers — including agent tools — enumerate the legal set by introspection.</td>
+    </tr>
+    <tr>
+      <td>Composite primary keys</td>
+      <td><code>department_membership</code>, <code>initiative_contributor</code>, <code>volunteering_claim</code></td>
+      <td>The pair <em>is</em> the identity; no surrogate <code>id</code> to fall back on.</td>
+    </tr>
+    <tr>
+      <td>Per-edge delete behaviour</td>
+      <td><code>RESTRICT</code> into <code>member</code>, <code>CASCADE</code> on claims</td>
+      <td>ADR-0003's erasure model depends on getting each edge individually right.</td>
+    </tr>
+    <tr>
+      <td>Exact decimal</td>
+      <td><code>numeric(4,1)</code> for points</td>
+      <td>Half-points are real; a float eventually makes sums wrong.</td>
+    </tr>
+  </tbody>
+</table>
 
 <p class="sidenote">
-  <strong>Why <code>memberships</code> has a composite primary key</strong> rather than
-  its own <code>id</code>: the pair <em>is</em> the identity. A user cannot be in the
-  same team twice, and saying so in the key makes the database enforce it for free.
-  Some ORMs handle composite keys gracefully and some fight you — which is itself a
-  finding worth recording. See
-  <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-PRIMARY-KEYS">Postgres:
-  Primary Keys</a>.
+  <strong>Already verified, before you write a line.</strong> Drizzle expresses partial
+  indexes (<code>.where()</code>), expression indexes, <code>check()</code>,
+  <code>pgView</code> and <code>pgEnum</code> —
+  <a href="https://orm.drizzle.team/docs/indexes-constraints">docs</a>. Prisma
+  <strong>cannot express <code>CHECK</code> constraints in its schema at all</strong> —
+  <a href="https://github.com/prisma/prisma/issues/3388">issue #3388</a>, open since 2020,
+  workaround is raw SQL in a migration
+  (<a href="https://www.prisma.io/docs/orm/more/troubleshooting/check-constraints">Prisma docs</a>) —
+  and partial indexes need the
+  <a href="https://www.prisma.io/docs/orm/prisma-schema/data-model/indexes">
+  <code>partialIndexes</code> preview feature</a>. Do not take these on trust: proving or
+  disproving them in the folders is the point.
 </p>
 
 <h2>The five benchmark queries</h2>
 
-<p>Each one is chosen to stress a different capability. Do not add a sixth.</p>
+<p>
+  Chosen from your real domain, each stressing a different capability. Every folder
+  answers these five. Do not add a sixth without a reason worth writing down.
+</p>
 
 <table>
-  <thead>
-    <tr><th>#</th><th>Question</th><th>What it tests</th></tr>
-  </thead>
+  <thead><tr><th>#</th><th>Question</th><th>What it tests</th></tr></thead>
   <tbody>
     <tr>
       <td>1</td>
-      <td>Which teams is this user in, and what is their role in each?</td>
-      <td>Many-to-many join across three tables. Type inference on the result shape.</td>
+      <td>Which departments is this member in?</td>
+      <td>Many-to-many across a composite-key join table.</td>
     </tr>
     <tr>
       <td>2</td>
-      <td>List a team’s members, sorted by name, 20 per page.</td>
-      <td>Join plus <code>ORDER BY</code>, <code>LIMIT</code>, <code>OFFSET</code>. Pagination ergonomics.</td>
+      <td>A department's members, sorted by name, 20 per page.</td>
+      <td>Join + <code>ORDER BY</code> + <code>LIMIT</code>/<code>OFFSET</code>. Pagination ergonomics.</td>
     </tr>
     <tr>
       <td>3</td>
-      <td>Create a team and its owner membership — both or neither.</td>
-      <td>Transactions. How easy is it to do the wrong thing by accident?</td>
+      <td>Complete a claim: stamp <code>completed_at</code>/<code>completed_by</code>, award points, write the <code>actor_log</code> row — all or nothing.</td>
+      <td>Transactions. This is <code>volunteering.complete</code>, the one v1 action nothing works without.</td>
     </tr>
     <tr>
       <td>4</td>
-      <td>How many non-archived projects does each team have?</td>
-      <td><code>GROUP BY</code> with a filtered aggregate. Where the abstraction usually leaks.</td>
+      <td>Which Community Members have reached the 3-point promotion threshold?</td>
+      <td><code>LEFT JOIN</code> + <code>SUM</code> over <code>numeric</code> + <code>HAVING</code>. The evaluator's whole reason to exist.</td>
     </tr>
     <tr>
       <td>5</td>
-      <td>Rename a team, bump <code>updated_at</code>, return the new row.</td>
-      <td>Update returning data. One round trip, or two?</td>
+      <td>Load a task through <code>volunteering_scoped</code>, including one with no initiative.</td>
+      <td>Reading a view, and surviving its deliberately nullable department.</td>
     </tr>
   </tbody>
 </table>
 
 <h3>Query 1, in reference SQL</h3>
 
-<p>The canonical form. Every other implementation is judged against this.</p>
-
 <div class="scroll-x">
-<pre><code>SELECT teams.name, memberships.role
-FROM users
-JOIN memberships ON memberships.user_id = users.id
-JOIN teams       ON teams.id = memberships.team_id
-WHERE users.email = $1;</code></pre>
+<pre><code>SELECT department.name
+FROM member
+JOIN department_membership ON department_membership.member_id = member.id
+JOIN department            ON department.id = department_membership.department_id
+WHERE member.id = $1;</code></pre>
 </div>
 
 <p>
-  Taught in <a href="../lessons/0001-the-join-table.html">Lesson 01 — The Join Table</a>.
+  Structurally identical to
+  <a href="../lessons/0001-the-join-table.html">Lesson 01</a> — <code>member</code> is
+  <em>users</em>, <code>department</code> is <em>teams</em>,
+  <code>department_membership</code> is the join table. You have already written this
+  query; only the nouns changed.
+</p>
+
+<h3>Query 4, in reference SQL</h3>
+
+<p>The one that decides whether the portal works. Worth reading closely.</p>
+
+<div class="scroll-x">
+<pre><code>SELECT member.id,
+       member.name,
+       COALESCE(SUM(claim.points_awarded), 0) AS points
+FROM member
+LEFT JOIN volunteering_claim AS claim
+       ON claim.member_id = member.id
+      AND claim.completed_at IS NOT NULL     -- note: in ON, not WHERE
+WHERE member.status = 'Community Member'
+GROUP BY member.id, member.name
+HAVING COALESCE(SUM(claim.points_awarded), 0) >= 3;</code></pre>
+</div>
+
+<p class="sidenote">
+  <strong>The trap, worth internalising now.</strong> Moving
+  <code>claim.completed_at IS NOT NULL</code> from the <code>ON</code> clause to
+  <code>WHERE</code> silently changes the answer: it turns the <code>LEFT JOIN</code> back
+  into an inner join and drops every member with zero completed claims. They would vanish
+  from the report rather than appearing with 0 points. This is the single most common
+  <code>LEFT JOIN</code> mistake and it does not error — it just quietly returns fewer rows.
+</p>
+
+<h2>The sixth test, which is not a query</h2>
+
+<p>
+  For each of the four TypeScript tools, answer this in the scorecard: <strong>how many of
+  the eight load-bearing features can the tool express in its own schema language, and
+  where do the rest go?</strong>
+</p>
+
+<p>
+  “Where do the rest go” is the real question. An unexpressible constraint does not
+  disappear — it moves into a raw-SQL migration the tool does not model. That matters
+  because the tool now has an incomplete picture of the database it is generating
+  migrations against, and ADR-0005's guarantees are exactly the things living in that
+  blind spot.
 </p>
 
 <h2>Implementation order</h2>
 
-<p>
-  Deliberately increasing abstraction. You cannot judge an abstraction you have never
-  seen beneath, so the raw layers come first.
-</p>
-
 <table>
   <thead><tr><th>Order</th><th>Folder</th><th>What it is</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td><code>sql/</code></td><td>Plain SQL against Postgres in <code>psql</code>. No JavaScript at all.</td></tr>
-    <tr><td>2</td><td><code>postgre/</code></td><td>Postgres-specific power: constraints, indexes, <code>EXPLAIN</code>, RLS.</td></tr>
-    <tr><td>3</td><td><code>pg/</code></td><td>The raw Node driver. Strings in, untyped rows out.</td></tr>
-    <tr><td>4</td><td><code>kysely/</code></td><td>Query builder. Same SQL shape, now type-checked.</td></tr>
-    <tr><td>5</td><td><code>drizzle/</code></td><td>Schema in TypeScript, SQL-shaped API, plus migrations.</td></tr>
-    <tr><td>6</td><td><code>prisma/</code></td><td>Own schema DSL, generated client, most abstracted.</td></tr>
-    <tr><td>7</td><td><code>redis/</code></td><td>Data-structure server. Model the same thing without joins.</td></tr>
-    <tr><td>8</td><td><code>mongodb/</code></td><td>Document model. Embed or reference — and live with it.</td></tr>
-    <tr><td>9</td><td><code>nosql/</code></td><td>Write-up: what the document model bought and what it cost.</td></tr>
+    <tr><td>0</td><td><code>sql_lite/</code></td><td>Scratchpad for SQL syntax. <strong>Not a benchmark folder</strong> — see the warning below.</td></tr>
+    <tr><td>1</td><td><code>sql/</code></td><td>Plain SQL against Postgres in <code>psql</code>. No JavaScript.</td></tr>
+    <tr><td>2</td><td><code>postgre/</code></td><td>The Postgres-specific half: enums, partial indexes, CHECKs, the view, <code>EXPLAIN</code>.</td></tr>
+    <tr><td>3</td><td><code>pg/</code></td><td>Raw Node driver. Strings in, untyped rows out.</td></tr>
+    <tr><td>4</td><td><code>kysely/</code></td><td>Query builder. Same SQL shape, type-checked. Migrations are your problem.</td></tr>
+    <tr><td>5</td><td><code>drizzle/</code></td><td>Schema in TypeScript. Expected to express all eight features.</td></tr>
+    <tr><td>6</td><td><code>prisma/</code></td><td>Own DSL, generated client. Expected to fail on CHECKs.</td></tr>
+    <tr><td>7</td><td><code>redis/</code></td><td>Model the promotion threshold with no joins and no transactions-as-you-know-them.</td></tr>
+    <tr><td>8</td><td><code>mongodb/</code></td><td>Embed or reference. Where does <code>volunteering_claim</code> live?</td></tr>
+    <tr><td>9</td><td><code>nosql/</code></td><td>Write-up. What the document model bought, and what it cost.</td></tr>
   </tbody>
 </table>
 
-<h2>Scorecard</h2>
+<h3>A warning about <code>sql_lite/</code></h3>
 
 <p>
-  Fill this in as you go. Judgement is the mission — the code is just how you earn the
-  right to an opinion.
+  SQLite is a fine place to practise <code>SELECT</code> and <code>JOIN</code> syntax, and
+  for that it is genuinely faster to start with. But <strong>your schema cannot live
+  there</strong>, and the reasons are the interesting part:
 </p>
+
+<table>
+  <thead><tr><th>Your schema needs</th><th>SQLite</th></tr></thead>
+  <tbody>
+    <tr><td>Enum types</td><td>None. Emulated with <code>CHECK (x IN (…))</code> — no introspectable value set.</td></tr>
+    <tr><td><code>numeric(4,1)</code> exact decimal</td><td>No true decimal type. Stored as float — <em>the exact failure ADR-0005 rejected.</em></td></tr>
+    <tr><td><code>timestamptz</code></td><td>No date/time type at all. TEXT or INTEGER, no zone.</td></tr>
+    <tr><td><code>gen_random_uuid()</code></td><td>Not built in. Generate app-side.</td></tr>
+    <tr><td>Partial &amp; expression indexes</td><td>Supported (3.8.0+ / 3.9.0+). These do port.</td></tr>
+    <tr><td><code>CHECK</code> constraints, views</td><td>Supported. These port too.</td></tr>
+  </tbody>
+</table>
+
+<p>
+  Use <code>sql_lite/</code> to drill query syntax without waiting on Docker. Do not use it
+  to model the portal — the points column alone would break the promotion threshold that
+  the entire portal exists to compute.
+</p>
+
+<h2>Scorecard</h2>
 
 <table>
   <thead>
     <tr>
-      <th>Tool</th><th>Lines for Q1</th><th>Q4 needed raw SQL?</th>
-      <th>Typos caught at compile time?</th><th>Would I use it, and when?</th>
+      <th>Tool</th><th>Q1 lines</th><th>Q4 needed raw SQL?</th>
+      <th>Features expressible (/8)</th><th>Would I ship 42AI on it?</th>
     </tr>
   </thead>
   <tbody>
@@ -165,10 +272,10 @@ WHERE users.email = $1;</code></pre>
 
 <div class="ask-teacher">
   <p>
-    <strong>This spec is not sacred — but changing it has a cost.</strong> If you want to
-    add a table or a sixth query, ask me first and we will decide together whether the
-    extra realism is worth breaking comparability with the folders you have already
-    finished.
+    <strong>This spec now mirrors a real, already-argued design.</strong> If a benchmark
+    query feels wrong for the portal, that is worth raising — you know the domain better
+    than I do, and ADR-0005 was written by people who had thought about it hard. Ask me
+    before changing the schema; ask 42AI_Intra's ADR process before changing the domain.
   </p>
 </div>
 

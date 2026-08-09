@@ -31,7 +31,16 @@ CREATE TABLE authority_assignment (
 				CHECK (position IN ('member', 'director', 'vp', 'president')),
 
 	FOREIGN KEY (member_id) REFERENCES member(id) ON DELETE CASCADE,
-	FOREIGN KEY (department_id) REFERENCES department(id) ON DELETE CASCADE
+	FOREIGN KEY (department_id) REFERENCES department(id) ON DELETE CASCADE,
 
 	PRIMARY KEY (member_id, department_id)
+);
+
+CREATE TABLE initative_department (
+	initiative_id 	TEXT PRIMARY KEY UNIQUE DEFAULT (hex(randomblob(16))),
+	department_id 	TEXT NOT NULL,
+	name			VARCHAR(25) NOT NULL UNIQUE,
+	description		TEXT NOT NULL,
+
+	FOREIGN KEY (department_id) REFERENCES department(id) ON DELETE CASCADE
 );
