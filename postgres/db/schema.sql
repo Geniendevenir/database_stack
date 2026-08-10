@@ -22,6 +22,19 @@ SET row_security = off;
 -- *not* creating schema, since initdb creates it
 
 
+--
+-- Name: member_status; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.member_status AS ENUM (
+    'community',
+    'active',
+    'alumni',
+    'board',
+    'blackholed'
+);
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -32,9 +45,10 @@ SET default_table_access_method = heap;
 
 CREATE TABLE public.member (
     id integer NOT NULL,
-    name text,
-    age numeric NOT NULL,
-    CONSTRAINT only_adults CHECK ((age > (18)::numeric))
+    name text NOT NULL,
+    status public.member_status DEFAULT 'community'::public.member_status NOT NULL,
+    points integer DEFAULT 0,
+    CONSTRAINT member_points_check CHECK ((points >= 0))
 );
 
 
@@ -75,6 +89,14 @@ ALTER TABLE ONLY public.member ALTER COLUMN id SET DEFAULT nextval('public.membe
 
 
 --
+-- Name: member member_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.member
+    ADD CONSTRAINT member_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -94,4 +116,5 @@ ALTER TABLE ONLY public.schema_migrations
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20260809232201');
+    ('20260809232201'),
+    ('20260810200227');
