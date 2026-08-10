@@ -19,10 +19,11 @@ Member:
 -> A member is a person.
 -> A member should be unique
 -> They may belong to several departments
--> A member has to belong to at least one department, except for the VP and the President.
+-> A member has to belong to at least one department
 -> A member should not be deletable
 -> A member has a status between: Active, Community (Probation), Board, Alumni.
 -> A member default status is Community.
+-> A member can win points by completing voluntering tasks.
 -> A member status can turn into Active, Alumni or Board only if he has a minimum of 3 points.
 -> A member with 3+ points can not go back to being a Community Member.
 
