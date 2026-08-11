@@ -1,0 +1,85 @@
+2026-08-11 12:00:23.748 UTC [48] LOG:  starting PostgreSQL 14.23 (Debian 14.23-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-08-11 12:00:23.754 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-08-11 12:00:23.771 UTC [50] LOG:  database system was shut down at 2026-08-11 12:00:23 UTC
+2026-08-11 12:00:23.780 UTC [48] LOG:  database system is ready to accept connections
+2026-08-11 12:00:23.884 UTC [59] LOG:  statement: SELECT 1 FROM pg_database WHERE datname = 'mydb' ;
+2026-08-11 12:00:23.912 UTC [61] LOG:  statement: CREATE DATABASE "mydb" ;
+2026-08-11 12:00:24.052 UTC [48] LOG:  received fast shutdown request
+2026-08-11 12:00:24.057 UTC [48] LOG:  aborting any active transactions
+2026-08-11 12:00:24.059 UTC [48] LOG:  background worker "logical replication launcher" (PID 56) exited with exit code 1
+2026-08-11 12:00:24.059 UTC [51] LOG:  shutting down
+2026-08-11 12:00:24.117 UTC [48] LOG:  database system is shut down
+2026-08-11 12:00:24.211 UTC [1] LOG:  starting PostgreSQL 14.23 (Debian 14.23-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-08-11 12:00:24.211 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-08-11 12:00:24.211 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-08-11 12:00:24.236 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-08-11 12:00:24.251 UTC [65] LOG:  database system was shut down at 2026-08-11 12:00:24 UTC
+2026-08-11 12:00:24.272 UTC [1] LOG:  database system is ready to accept connections
+2026-08-11 12:00:25.041 UTC [72] LOG:  statement: ;
+2026-08-11 12:00:25.072 UTC [73] LOG:  execute <unnamed>: select true from pg_database where datname = $1
+2026-08-11 12:00:25.072 UTC [73] DETAIL:  parameters: $1 = 'mydb'
+2026-08-11 12:00:25.083 UTC [74] LOG:  statement: ;
+2026-08-11 12:00:25.091 UTC [75] LOG:  statement: ;
+2026-08-11 12:00:25.097 UTC [76] LOG:  statement: select current_schema()
+2026-08-11 12:00:25.100 UTC [76] LOG:  execute <unnamed>: SELECT 1 FROM information_schema.tables WHERE  table_schema = $1 AND    table_name   = $2
+2026-08-11 12:00:25.100 UTC [76] DETAIL:  parameters: $1 = 'public', $2 = 'schema_migrations'
+2026-08-11 12:00:25.105 UTC [77] LOG:  statement: select current_schema()
+2026-08-11 12:00:25.106 UTC [77] LOG:  execute <unnamed>: select quote_ident(unnest($1::text[]))
+2026-08-11 12:00:25.106 UTC [77] DETAIL:  parameters: $1 = '{public,schema_migrations}'
+2026-08-11 12:00:25.106 UTC [77] LOG:  statement: create table if not exists public.schema_migrations (version varchar primary key)
+2026-08-11 12:00:25.121 UTC [77] LOG:  statement: BEGIN READ WRITE
+2026-08-11 12:00:25.121 UTC [77] LOG:  statement: -- migrate:up
+	ALTER TABLE member ALTER COLUMN age SET NOT NULL;
+	
+	
+2026-08-11 12:00:25.121 UTC [77] ERROR:  relation "member" does not exist
+2026-08-11 12:00:25.121 UTC [77] STATEMENT:  -- migrate:up
+	ALTER TABLE member ALTER COLUMN age SET NOT NULL;
+	
+	
+2026-08-11 12:00:25.121 UTC [77] LOG:  statement: ROLLBACK
+2026-08-11 12:02:03.961 UTC [1] LOG:  received fast shutdown request
+2026-08-11 12:02:03.966 UTC [1] LOG:  aborting any active transactions
+2026-08-11 12:02:03.968 UTC [1] LOG:  background worker "logical replication launcher" (PID 71) exited with exit code 1
+2026-08-11 12:02:03.968 UTC [66] LOG:  shutting down
+2026-08-11 12:02:04.012 UTC [1] LOG:  database system is shut down
+2026-08-11 12:02:06.816 UTC [48] LOG:  starting PostgreSQL 14.23 (Debian 14.23-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-08-11 12:02:06.821 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-08-11 12:02:06.836 UTC [50] LOG:  database system was shut down at 2026-08-11 12:02:06 UTC
+2026-08-11 12:02:06.844 UTC [48] LOG:  database system is ready to accept connections
+2026-08-11 12:02:06.919 UTC [59] LOG:  statement: SELECT 1 FROM pg_database WHERE datname = 'mydb' ;
+2026-08-11 12:02:06.943 UTC [61] LOG:  statement: CREATE DATABASE "mydb" ;
+2026-08-11 12:02:07.050 UTC [48] LOG:  received fast shutdown request
+2026-08-11 12:02:07.054 UTC [48] LOG:  aborting any active transactions
+2026-08-11 12:02:07.055 UTC [48] LOG:  background worker "logical replication launcher" (PID 56) exited with exit code 1
+2026-08-11 12:02:07.055 UTC [51] LOG:  shutting down
+2026-08-11 12:02:07.085 UTC [48] LOG:  database system is shut down
+2026-08-11 12:02:07.211 UTC [1] LOG:  starting PostgreSQL 14.23 (Debian 14.23-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-08-11 12:02:07.211 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-08-11 12:02:07.211 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-08-11 12:02:07.221 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-08-11 12:02:07.232 UTC [65] LOG:  database system was shut down at 2026-08-11 12:02:07 UTC
+2026-08-11 12:02:07.241 UTC [1] LOG:  database system is ready to accept connections
+2026-08-11 12:02:07.346 UTC [72] LOG:  statement: ;
+2026-08-11 12:02:07.383 UTC [73] LOG:  execute <unnamed>: select true from pg_database where datname = $1
+2026-08-11 12:02:07.383 UTC [73] DETAIL:  parameters: $1 = 'mydb'
+2026-08-11 12:02:07.396 UTC [74] LOG:  statement: ;
+2026-08-11 12:02:07.403 UTC [75] LOG:  statement: ;
+2026-08-11 12:02:07.411 UTC [76] LOG:  statement: select current_schema()
+2026-08-11 12:02:07.416 UTC [76] LOG:  execute <unnamed>: SELECT 1 FROM information_schema.tables WHERE  table_schema = $1 AND    table_name   = $2
+2026-08-11 12:02:07.416 UTC [76] DETAIL:  parameters: $1 = 'public', $2 = 'schema_migrations'
+2026-08-11 12:02:07.424 UTC [77] LOG:  statement: select current_schema()
+2026-08-11 12:02:07.425 UTC [77] LOG:  execute <unnamed>: select quote_ident(unnest($1::text[]))
+2026-08-11 12:02:07.425 UTC [77] DETAIL:  parameters: $1 = '{public,schema_migrations}'
+2026-08-11 12:02:07.426 UTC [77] LOG:  statement: create table if not exists public.schema_migrations (version varchar primary key)
+2026-08-11 12:02:07.445 UTC [77] LOG:  statement: BEGIN READ WRITE
+2026-08-11 12:02:07.446 UTC [77] LOG:  statement: -- migrate:up
+	ALTER TABLE member ALTER COLUMN age SET NOT NULL;
+	
+	
+2026-08-11 12:02:07.446 UTC [77] ERROR:  relation "member" does not exist
+2026-08-11 12:02:07.446 UTC [77] STATEMENT:  -- migrate:up
+	ALTER TABLE member ALTER COLUMN age SET NOT NULL;
+	
+	
+2026-08-11 12:02:07.446 UTC [77] LOG:  statement: ROLLBACK

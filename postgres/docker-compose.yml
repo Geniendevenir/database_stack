@@ -9,19 +9,33 @@ services:
     environment:
       - POSTGRES_DB=${POSTGRES_DB} 
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    command:
+      #Activate logging collector
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_directory=/app/logs
+      - -c
+      - log_filename=postgres.log
+      - -c
+      - log_statement=all # optional: logs every SQL statement
     volumes:
-      - db-data:/var/lib/postgresql/data  #Specify where the volume is mounted
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql #Bind mount volume: to access the schema.sql file
+      - db-data:/var/lib/postgresql/data  #Specify where the volume should be mounted
+      - ./logs/postgres:/app/logs
 
   dbmate:
     image: amacneil/dbmate:2.31.0
     environment:
       - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable # Allows dbmate to connect to postgres
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "dbmate --wait up 2>&1 | tee /app/logs/dbmate.log" #Wait for postgres (server) to be ready inside postgres (service) and output the logs on host into dbmate.log
     volumes:
       - ./db:/db  #Bind mount give live access to both schema.sql and migrations files 
+      - ./logs/dbmate:/app/logs
     depends_on:
       - postgres  #Wait for postgres (service) to be ready
-    command: ["--wait", "up"] #Wait for postgres (server) to be ready inside postgres (service)
 
 volumes:
   db-data: #Named volume
