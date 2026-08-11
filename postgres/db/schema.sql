@@ -116,5 +116,6 @@ ALTER TABLE ONLY public.schema_migrations
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
+    ('20260809000000'),
     ('20260809232201'),
     ('20260810200227');
