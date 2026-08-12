@@ -9,14 +9,25 @@ export
 	@echo "				This might create conflicts with the ci.yml workflow"
 	@cp .env.example .env
 
-.PHONY: up down build restart logs ps shell psql migrate clean reset db-reset schema-diff up-build down-v migrate-down ci
+.PHONY: up down build restart logs ps shell psql migrate clean reset db-reset schema-diff up-build down-v migrate-down ci logs-dirs
+
+# Create the bind-mount sources for the container logs before anything starts.
+# Docker creates a missing bind-mount source as root:root 755, and postgres runs
+# its server as uid 999, so logging_collector cannot open /app/logs/postgres.log
+# and the server exits with FATAL "Permission denied". The mode matters as much as
+# the directory: the owner is whoever runs make (uid 1001 on a CI runner), never 999.
+# This is invisible locally when Docker uses userns-remap, which maps the container
+# user onto the host user; a CI runner has no such mapping.
+logs-dirs:
+	@mkdir -p logs/postgres logs/dbmate
+	@chmod 777 logs/postgres logs/dbmate
 
 # Start all services in detached mode
-up:
+up: logs-dirs
 	docker compose up -d
 
 # Start all services with rebuilt images
-up-build:
+up-build: logs-dirs
 	docker compose up -d --build
 
 # Stop and remove the containers (keep volumes)
@@ -58,7 +69,7 @@ psql:
 # Run dbmate migration (delete the sleeping dbmate containers)
 # No args: the service's entrypoint is `sh -c`, so any argument would REPLACE the
 # whole command string. The default command already runs `dbmate --wait up`.
-migrate:
+migrate: logs-dirs
 	docker compose run --rm dbmate
 
 # Roll back last migration (full shell string: it is the script passed to `sh -c`)
@@ -75,7 +86,7 @@ reset:
 	rm -rf logs/postgres/* logs/dbmate/*
 
 # Full reset + Restart postgres and dbmate (will recreate the database from migration)
-db-reset: reset
+db-reset: reset logs-dirs
 	docker compose up -d postgres
 	docker compose run --rm dbmate
 
