@@ -25,3 +25,20 @@ jobs:
       - name: Run the Pipeline
         run: make ci
         working-directory: postgres
+      # Only on failure: the pipeline runs the containers detached, so their own
+      # output never reaches the job log. Without this, a container that dies at
+      # startup shows up only as a downstream symptom (dbmate failing to resolve
+      # the `postgres` hostname) with no trace of the actual cause.
+      - name: Diagnostics
+        if: failure()
+        working-directory: postgres
+        run: |
+          echo "::group::containers"
+          docker compose ps -a
+          echo "::endgroup::"
+          echo "::group::postgres logs"
+          docker compose logs postgres
+          echo "::endgroup::"
+          echo "::group::bind mount ownership (host side)"
+          ls -lan logs logs/postgres logs/dbmate || true
+          echo "::endgroup::"
