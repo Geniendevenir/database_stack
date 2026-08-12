@@ -1,4 +1,0 @@
-Waiting for database.
-Applying: 20260809232201_make_member_age_not_null.sql
-Applied: 20260809232201_make_member_age_not_null.sql in 1.662389ms
-Error: pq: relation "member" does not exist (42P01)
