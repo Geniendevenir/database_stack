@@ -6,20 +6,22 @@ on:
     branches: [main]
   pull_request:
 
-  permissions:
-    contents: read # What the github token allows to do
+permissions:
+  contents: read # What the github token allows to do
 
-  concurrency:
-    group: ${{ github.workflows }}-${{ github.ref }} # 'Unit' of execution is set to Branch meaning: only one run of this script per branch is allowed the oldest runs will be canceled
-    cancel-in-progress: true
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }} # 'Unit' of execution is set to Branch meaning: only one run of this script per branch is allowed the oldest runs will be canceled
+  cancel-in-progress: true
 
-  jobs:
-    test:
-      runs-on: ubuntu-latest
-      env:
-        POSTGRES_DB: testdb
-        POSTGRES_PASSWORD: testpwd
-        DATABASE_URL: postgres://postgres:testpwd@localhost:5432/testdb?sslmode=disable # scheme://user:password@host:port/db?parameters
-      steps:
-        - uses: actions/checkout@v4 # Start the test VM empty and clone the repo from the last commit that triggered the run.
-        - run: make ci
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_DB: testdb
+      POSTGRES_PASSWORD: testpwd
+      DATABASE_URL: postgres://postgres:testpwd@localhost:5433/testdb?sslmode=disable # scheme://user:password@host:port/db?parameters
+    steps:
+      - uses: actions/checkout@v4 # Start the test VM empty and clone the repo from the last commit that triggered the run.
+      - name: Run the Pipeline
+        run: make ci
+        working-directory: postgres

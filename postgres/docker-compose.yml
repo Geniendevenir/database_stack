@@ -6,8 +6,11 @@ services:
 
   postgres:
     image: postgres:14
+    # HOST:CONTAINER. Bound to 127.0.0.1 so the database is not exposed on the network.
+    # The host port is configurable because a native postgres may already hold 5432;
+    # dbmate is unaffected either way, it reaches postgres:5432 over the compose network.
     ports:
-      - "127.0.0.1:5432:5432" #Allows HOST:CONTAINER communication
+      - "127.0.0.1:${POSTGRES_HOST_PORT}:5432"
     environment:
       - POSTGRES_DB=${POSTGRES_DB} 
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
