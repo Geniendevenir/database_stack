@@ -1,0 +1,39 @@
+# .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read # What the github token allows to do
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }} # 'Unit' of execution is set to Branch meaning: only one run of this script per branch is allowed the oldest runs will be canceled
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # Start the test VM empty and clone the repo from the last commit that triggered the run.
+      - name: Run the Pipeline
+        run: make ci
+        working-directory: postgres
+      # Only on failure: the pipeline runs the containers detached, so their own
+      # output never reaches the job log. Without this, a container that dies at
+      # startup shows up only as a downstream symptom (dbmate failing to resolve
+      # the `postgres` hostname) with no trace of the actual cause.
+      - name: Diagnostics
+        if: failure()
+        working-directory: postgres
+        run: |
+          echo "::group::containers"
+          docker compose ps -a
+          echo "::endgroup::"
+          echo "::group::postgres logs"
+          docker compose logs postgres
+          echo "::endgroup::"
+          echo "::group::bind mount ownership (host side)"
+          ls -lan logs logs/postgres logs/dbmate || true
+          echo "::endgroup::"
