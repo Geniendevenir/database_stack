@@ -3,7 +3,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -16,10 +15,6 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      POSTGRES_DB: testdb
-      POSTGRES_PASSWORD: testpwd
-      DATABASE_URL: postgres://postgres:testpwd@localhost:5433/testdb?sslmode=disable # scheme://user:password@host:port/db?parameters
     steps:
       - uses: actions/checkout@v4 # Start the test VM empty and clone the repo from the last commit that triggered the run.
       - name: Run the Pipeline
