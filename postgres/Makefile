@@ -2,7 +2,14 @@
 include .env
 export
 
-.PHONY: up down build restart logs ps shell psql migrate clean reset
+.env:
+	@echo ""
+	@echo " WARNING:	postgres/.env not found - creating it from .env.example"
+	@echo "				There are local development credentials. Edit postgres/.env to change them."
+	@echo "				This might create conflicts with the ci.yml workflow"
+	@cp .env.example .env
+
+.PHONY: up down build restart logs ps shell psql migrate clean reset db-reset schema-diff up-build down-v migrate-down ci
 
 # Start all services in detached mode
 up:
@@ -10,7 +17,7 @@ up:
 
 # Start all services with rebuilt images
 up-build:
-	dokcer compose up -d --build
+	docker compose up -d --build
 
 # Stop and remove the containers (keep volumes)
 down:
@@ -49,12 +56,14 @@ psql:
 	docker compose exec postgres psql -U postgres -d ${POSTGRES_DB}
 
 # Run dbmate migration (delete the sleeping dbmate containers)
+# No args: the service's entrypoint is `sh -c`, so any argument would REPLACE the
+# whole command string. The default command already runs `dbmate --wait up`.
 migrate:
-	docker compose run --rm dbmate up
+	docker compose run --rm dbmate
 
-# Roll back last migration
+# Roll back last migration (full shell string: it is the script passed to `sh -c`)
 migrate-down:
-	docker compose run --rm dbmate rollback
+	docker compose run --rm dbmate "dbmate rollback"
 
 # Remove dangling image/network/volumes not used by any containers
 clean:
@@ -64,3 +73,14 @@ clean:
 reset:
 	docker compose down -v
 	rm -rf logs/postgres/* logs/dbmate/*
+
+# Full reset + Restart postgres and dbmate (will recreate the database from migration)
+db-reset: reset
+	docker compose up -d postgres
+	docker compose run --rm dbmate
+
+# Fail if the replay did not reproduce the commited dump (schema.sql)
+schema-diff:
+	git diff --exit-code HEAD -- db/schema.sql
+
+ci: db-reset schema-diff

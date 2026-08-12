@@ -31,8 +31,11 @@ services:
     environment:
       - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable # Allows dbmate to connect to postgres
     entrypoint: ["/bin/sh", "-c"]
+    # Wait for postgres (server) to be ready inside postgres (service), log to the host,
+    # and exit with dbmate's own status. A `| tee` pipeline would return tee's status (always 0)
+    # and hide a failed migration from make/CI. $$ is compose's escape for a literal $.
     command:
-      - "dbmate --wait up 2>&1 | tee /app/logs/dbmate.log" #Wait for postgres (server) to be ready inside postgres (service) and output the logs on host into dbmate.log
+      - "dbmate --wait up > /app/logs/dbmate.log 2>&1; rc=$$?; cat /app/logs/dbmate.log; exit $$rc"
     volumes:
       - ./db:/db  #Bind mount give live access to both schema.sql and migrations files 
       - ./logs/dbmate:/app/logs
