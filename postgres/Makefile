@@ -76,6 +76,16 @@ migrate: logs-dirs
 migrate-down:
 	docker compose run --rm dbmate "dbmate rollback"
 
+# Add a new migration layer and give it a name (e.g. make migrate-new NAME=modify_table)
+# Full shell string: it is the script passed to `sh -c`, so separate words would
+# become $0/$1 instead of arguments to dbmate.
+migrate-add:
+	@if [ -z "$(NAME)" ]; then \
+		echo "Error: NAME is required. Usage: make migrate-add NAME=migration_name"; \
+		exit 1; \
+	fi
+	docker compose run --rm dbmate "dbmate new $(NAME)"
+
 # Remove dangling image/network/volumes not used by any containers
 clean:
 	docker system prune -f
