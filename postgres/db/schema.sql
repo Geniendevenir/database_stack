@@ -44,32 +44,12 @@ SET default_table_access_method = heap;
 --
 
 CREATE TABLE public.member (
-    id integer NOT NULL,
+    member_id uuid DEFAULT gen_random_uuid() NOT NULL,
     name text NOT NULL,
     status public.member_status DEFAULT 'community'::public.member_status NOT NULL,
     points integer DEFAULT 0,
     CONSTRAINT member_points_check CHECK ((points >= 0))
 );
-
-
---
--- Name: member_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.member_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: member_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.member_id_seq OWNED BY public.member.id;
 
 
 --
@@ -82,18 +62,11 @@ CREATE TABLE public.schema_migrations (
 
 
 --
--- Name: member id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.member ALTER COLUMN id SET DEFAULT nextval('public.member_id_seq'::regclass);
-
-
---
 -- Name: member member_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.member
-    ADD CONSTRAINT member_pkey PRIMARY KEY (id);
+    ADD CONSTRAINT member_pkey PRIMARY KEY (member_id);
 
 
 --
@@ -118,4 +91,5 @@ ALTER TABLE ONLY public.schema_migrations
 INSERT INTO public.schema_migrations (version) VALUES
     ('20260809000000'),
     ('20260809232201'),
-    ('20260810200227');
+    ('20260810200227'),
+    ('20260813142632');
